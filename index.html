@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shape a KMZ</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0b1020;
+      --card: #131a2f;
+      --text: #ecf1ff;
+      --muted: #9fb0da;
+      --accent: #5ca1ff;
+      --accent-2: #71e3b8;
+      --danger: #ff7d7d;
+      --ok: #86efac;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1000px 400px at 50% -10%, #1d2a52, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+    }
+
+    .card {
+      width: min(720px, 100%);
+      background: color-mix(in srgb, var(--card) 90%, #000 10%);
+      border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent 70%);
+      border-radius: 14px;
+      padding: 1.2rem;
+      box-shadow: 0 20px 40px rgb(0 0 0 / 0.28);
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: .35rem;
+      font-size: 1.45rem;
+    }
+
+    p { color: var(--muted); margin-top: 0; }
+
+    .dropzone {
+      margin: 1rem 0;
+      border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent 55%);
+      border-radius: 12px;
+      padding: 1.2rem;
+      text-align: center;
+      background: color-mix(in srgb, var(--accent) 8%, transparent 92%);
+      transition: .2s ease;
+    }
+
+    .dropzone.dragover {
+      transform: scale(1.01);
+      border-color: var(--accent-2);
+      background: color-mix(in srgb, var(--accent-2) 10%, transparent 90%);
+    }
+
+    input[type="file"] {
+      width: 100%;
+      margin: .7rem 0;
+    }
+
+    .row {
+      display: flex;
+      gap: .7rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      color: #001436;
+      font-weight: 700;
+      padding: .75rem 1rem;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .status {
+      margin-top: .9rem;
+      min-height: 1.3rem;
+      font-size: .95rem;
+    }
+
+    .status.ok { color: var(--ok); }
+    .status.error { color: var(--danger); }
+
+    .small {
+      font-size: .85rem;
+      color: var(--muted);
+    }
+
+    code {
+      padding: 0 .3rem;
+      border-radius: .3rem;
+      background: color-mix(in srgb, var(--text) 10%, transparent 90%);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Convertidor de Shape (.zip) a KMZ</h1>
+    <p>
+      Sube un <strong>ZIP</strong> que contenga al menos <code>.shp</code>, <code>.dbf</code> y <code>.shx</code>.
+      El proceso se ejecuta en tu navegador (sin subir datos a un servidor).
+    </p>
+
+    <section id="dropzone" class="dropzone">
+      <strong>Arrastra y suelta tu ZIP aquí</strong>
+      <div class="small">o selecciónalo manualmente</div>
+      <input id="zipInput" type="file" accept=".zip,application/zip" />
+    </section>
+
+    <div class="row">
+      <button id="convertBtn" disabled>Convertir a KMZ</button>
+      <span id="filename" class="small"></span>
+    </div>
+
+    <div id="status" class="status"></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/shpjs@latest/dist/shp.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tokml@0.4.0/tokml.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+  <script>
+    const zipInput = document.getElementById('zipInput');
+    const convertBtn = document.getElementById('convertBtn');
+    const statusEl = document.getElementById('status');
+    const filenameEl = document.getElementById('filename');
+    const dropzone = document.getElementById('dropzone');
+
+    let selectedFile = null;
+
+    function setStatus(message, type = '') {
+      statusEl.textContent = message;
+      statusEl.className = `status ${type}`;
+    }
+
+    function setFile(file) {
+      selectedFile = file;
+      convertBtn.disabled = !selectedFile;
+      filenameEl.textContent = selectedFile ? `Archivo: ${selectedFile.name}` : '';
+      setStatus('');
+    }
+
+    zipInput.addEventListener('change', (event) => {
+      setFile(event.target.files?.[0] || null);
+    });
+
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove('dragover');
+      });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0] || null;
+      if (file && file.name.toLowerCase().endsWith('.zip')) {
+        zipInput.value = '';
+        setFile(file);
+      } else {
+        setStatus('Solo se admite un archivo .zip con el shapefile.', 'error');
+      }
+    });
+
+    async function convertToKmz(file) {
+      const baseName = file.name.replace(/\.zip$/i, '') || 'resultado';
+
+      setStatus('Leyendo ZIP y convirtiendo a GeoJSON...');
+      const arrayBuffer = await file.arrayBuffer();
+
+      let geojson = await shp(arrayBuffer);
+      if (Array.isArray(geojson)) {
+        geojson = {
+          type: 'FeatureCollection',
+          features: geojson.flatMap((layer) => layer.features || [])
+        };
+      }
+
+      if (!geojson?.features?.length) {
+        throw new Error('No se encontraron geometrías válidas en el shapefile.');
+      }
+
+      setStatus('Convirtiendo GeoJSON a KML...');
+      const kml = tokml(geojson, {
+        name: 'name',
+        description: 'description',
+        documentName: baseName,
+        documentDescription: `Exportado desde shapefile: ${file.name}`
+      });
+
+      setStatus('Empaquetando KMZ...');
+      const zip = new JSZip();
+      zip.file('doc.kml', kml);
+      const kmzBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+
+      const url = URL.createObjectURL(kmzBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${baseName}.kmz`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    convertBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      convertBtn.disabled = true;
+      try {
+        await convertToKmz(selectedFile);
+        setStatus('✅ Conversión completada. Se descargó tu archivo KMZ.', 'ok');
+      } catch (error) {
+        console.error(error);
+        setStatus(`❌ Error: ${error.message || 'No se pudo convertir el archivo.'}`, 'error');
+      } finally {
+        convertBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
